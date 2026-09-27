@@ -29,6 +29,8 @@ final class RevixonIdServiceProvider extends ServiceProvider
     {
         $this->publishes([__DIR__.'/../config/revixon-id.php' => config_path('revixon-id.php')], 'revixon-id-config');
 
+        $this->app['router']->aliasMiddleware('revixon.step-up', Http\RequireRecentSecondFactor::class);
+
         $this->callAfterResolving(SocialiteFactory::class, function (SocialiteManager $socialite): void {
             $socialite->extend('revixon', function ($app) {
                 $config = (array) $app['config']->get('revixon-id');

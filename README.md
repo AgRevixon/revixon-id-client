@@ -36,7 +36,41 @@ REVIXON_ID_REDIRECT_URI=https://admin.example.com/auth/revixon/callback
 Registering the client (product key + exact redirect URIs) is a portfolio ADMIN step in the
 Control Tower.
 
-## Use
+## Use: ready-made routes (v0.2)
+
+Write one class that maps a Revixon person to the product's user, bind it, and register the routes:
+
+```php
+use RevixonIdClientContractsResolvesRevixonUsers;
+use RevixonIdClientRevixonUser;
+
+final class RevixonUsers implements ResolvesRevixonUsers
+{
+    public function resolve(RevixonUser $person): ?Authenticatable
+    {
+        $user = User::updateOrCreate(
+            ['revixon_sub' => $person->getId()],          // link on sub, never on e-mail
+            ['name' => $person->getName(), 'email' => $person->getEmail()],
+        );
+        $user->forceFill(['is_admin' => $person->isMasterAdmin() || $person->isOrganizationAdmin()])->save();
+
+        return $user;                                      // or null to refuse
+    }
+}
+
+// AppServiceProvider::register()
+$this->app->bind(ResolvesRevixonUsers::class, RevixonUsers::class);
+
+// routes/web.php
+RevixonId::routes();                                      // /auth/revixon, /auth/revixon/callback, POST /auth/revixon/logout
+Route::get('/payments', PaymentsController::class)->middleware(['auth', 'revixon.step-up']);   // second factor within 5 min
+```
+
+The callback URL (`/auth/revixon/callback` under the product's host) and the `after_logout` URL
+must be registered exactly in the Control Tower. Refusals redirect to `routes.failure_redirect`
+with the flash key `revixon_id_error` (`expired`, `refused`, `not_allowed`).
+
+## Use: by hand (Socialite)
 
 ```php
 use Laravel\Socialite\Facades\Socialite;
@@ -81,6 +115,6 @@ break-glass admin for the case where Revixon ID is unreachable.
 
 ```
 composer install
-vendor/bin/phpunit            # 18 tests against a fake provider (Ed25519 and RS256 keys)
+vendor/bin/phpunit            # 26 tests against a fake provider (Ed25519 and RS256 keys), routes and step-up
 php tests/live-check.php      # read-only check of the live discovery document and keys
 ```

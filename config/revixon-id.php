@@ -24,4 +24,14 @@ return [
 
     // How long discovery and JWKS documents are cached, in seconds.
     'cache_ttl' => 3600,
+
+    // Ready-made routes (RevixonId::routes()) and the step-up middleware.
+    'routes' => [
+        'prefix' => 'auth/revixon',
+        'guard' => null,               // auth guard to log into; null = default guard
+        'home' => '/',                 // after sign-in when there is no intended URL
+        'failure_redirect' => '/',     // after a refused sign-in (flash key revixon_id_error)
+        'after_logout' => '/',         // must be a registered post_logout_redirect_uri
+        'step_up_max_age' => 300,      // seconds a second-factor sign-in counts as fresh
+    ],
 ];
