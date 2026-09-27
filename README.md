@@ -41,8 +41,8 @@ Control Tower.
 Write one class that maps a Revixon person to the product's user, bind it, and register the routes:
 
 ```php
-use RevixonIdClientContractsResolvesRevixonUsers;
-use RevixonIdClientRevixonUser;
+use Revixon\IdClient\Contracts\ResolvesRevixonUsers;
+use Revixon\IdClient\RevixonUser;
 
 final class RevixonUsers implements ResolvesRevixonUsers
 {
