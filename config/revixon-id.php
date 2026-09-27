@@ -1,0 +1,27 @@
+<?php
+
+return [
+    // The Revixon ID issuer. Discovery is read from {issuer}/.well-known/openid-configuration.
+    'issuer' => env('REVIXON_ID_ISSUER', 'https://www.revixon.com/control/api/id'),
+
+    // Public client: an id and exact redirect URI registered in Revixon Control Tower.
+    // There is no client secret (PKCE S256 protects the code exchange).
+    'client_id' => env('REVIXON_ID_CLIENT_ID'),
+    'redirect' => env('REVIXON_ID_REDIRECT_URI'),
+
+    'scopes' => ['openid', 'profile', 'email'],
+
+    // Portfolio roles that make a person administrator of this product ("master login").
+    // Honoured only when the token also shows a second factor (see second_factor_amr).
+    'master_roles' => ['PRESIDENCY', 'PORTFOLIO_EXECUTIVE', 'PORTFOLIO_ADMIN'],
+    'second_factor_amr' => ['otp', 'hwk', 'swk', 'mfa'],
+
+    // Organization roles that administer the product inside their own organization.
+    'org_admin_roles' => ['OWNER', 'ADMIN'],
+
+    // Clock skew allowed when checking exp/iat/nbf, in seconds.
+    'leeway' => 60,
+
+    // How long discovery and JWKS documents are cached, in seconds.
+    'cache_ttl' => 3600,
+];
