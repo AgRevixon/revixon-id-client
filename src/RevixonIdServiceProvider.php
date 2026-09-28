@@ -26,6 +26,11 @@ final class RevixonIdServiceProvider extends ServiceProvider
             (string) $app['config']->get('revixon-id.client_id'),
             (int) $app['config']->get('revixon-id.leeway', 60),
         ));
+        $this->app->singleton(ActionTokenVerifier::class, fn ($app) => new ActionTokenVerifier(
+            $app->make(Discovery::class),
+            (int) $app['config']->get('revixon-id.leeway', 60),
+            (int) $app['config']->get('revixon-id.action.max_token_lifetime', 90),
+        ));
     }
 
     public function boot(): void
@@ -35,7 +40,6 @@ final class RevixonIdServiceProvider extends ServiceProvider
         $this->app['router']->aliasMiddleware('revixon.step-up', Http\RequireRecentSecondFactor::class);
         $this->app['router']->aliasMiddleware('revixon.session', Http\EnforceRevixonLogout::class);
         if ($this->app['config']->get('revixon-id.backchannel.enforce', true)) {
-            // Through the HTTP kernel: it re-syncs its groups onto the router when handling requests.
             $kernel = $this->app->make(\Illuminate\Contracts\Http\Kernel::class);
             if (method_exists($kernel, 'appendMiddlewareToGroup')) {
                 $kernel->appendMiddlewareToGroup('web', Http\EnforceRevixonLogout::class);
