@@ -51,6 +51,51 @@ final class IdTokenVerifier
         return $claims;
     }
 
+    public const BACKCHANNEL_EVENT = 'http://schemas.openid.net/event/backchannel-logout';
+
+    /**
+     * Verifies a back-channel logout token (OpenID Connect Back-Channel Logout 1.0, section 2.6):
+     * signature, iss, aud, iat, the logout event, no nonce, a subject, and a jti never seen before.
+     *
+     * @return array<string, mixed>
+     */
+    public function verifyLogoutToken(string $logoutToken, int $maxAgeSeconds = 300): array
+    {
+        $claims = $this->decode($logoutToken, false);
+
+        if (($claims['iss'] ?? null) !== $this->discovery->issuer()) {
+            throw new RevixonIdException('logout token: wrong issuer');
+        }
+        if (! in_array($this->clientId, (array) ($claims['aud'] ?? []), true)) {
+            throw new RevixonIdException('logout token: wrong audience');
+        }
+        $iat = (int) ($claims['iat'] ?? 0);
+        if ($iat <= 0 || $iat > time() + $this->leeway || $iat < time() - $maxAgeSeconds - $this->leeway) {
+            throw new RevixonIdException('logout token: iat out of range');
+        }
+        $events = $claims['events'] ?? null;
+        if (! is_array($events) || ! array_key_exists(self::BACKCHANNEL_EVENT, $events)) {
+            throw new RevixonIdException('logout token: no back-channel logout event');
+        }
+        if (array_key_exists('nonce', $claims)) {
+            throw new RevixonIdException('logout token: must not contain a nonce');
+        }
+        if (empty($claims['sub']) && empty($claims['sid'])) {
+            throw new RevixonIdException('logout token: no sub or sid');
+        }
+        $jti = (string) ($claims['jti'] ?? '');
+        if ($jti === '') {
+            throw new RevixonIdException('logout token: no jti');
+        }
+        // Replay protection: each jti is accepted once while it could still be valid.
+        $ttl = max(60, (int) ($claims['exp'] ?? time() + $maxAgeSeconds) - time() + $this->leeway);
+        if (! \Illuminate\Support\Facades\Cache::add('revixon-id:jti:'.hash('sha256', $jti), 1, $ttl)) {
+            throw new RevixonIdException('logout token: replayed');
+        }
+
+        return $claims;
+    }
+
     /** @return array<string, mixed> */
     private function decode(string $idToken, bool $refreshed): array
     {

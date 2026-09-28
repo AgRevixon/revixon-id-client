@@ -89,6 +89,24 @@ final class FakeRevixonId
             : JWT::encode($claims, base64_encode($this->edSecret), 'EdDSA', 'ed-1');
     }
 
+    /** A back-channel logout token as Revixon ID sends it (RS256). */
+    public function logoutToken(array $overrides = []): string
+    {
+        $now = time();
+        $claims = array_merge([
+            'iss' => self::ISSUER,
+            'aud' => self::CLIENT,
+            'sub' => 'actor_01HX',
+            'iat' => $now,
+            'exp' => $now + 120,
+            'jti' => bin2hex(random_bytes(8)),
+            'events' => ['http://schemas.openid.net/event/backchannel-logout' => new \stdClass],
+        ], $overrides);
+        $claims = array_filter($claims, fn ($v) => $v !== null);
+
+        return JWT::encode($claims, $this->rsaPrivatePem, 'RS256', 'rsa-1');
+    }
+
     private static function b64(string $bin): string
     {
         return rtrim(strtr(base64_encode($bin), '+/', '-_'), '=');

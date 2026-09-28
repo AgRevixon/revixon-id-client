@@ -70,6 +70,18 @@ The callback URL (`/auth/revixon/callback` under the product's host) and the `af
 must be registered exactly in the Control Tower. Refusals redirect to `routes.failure_redirect`
 with the flash key `revixon_id_error` (`expired`, `refused`, `not_allowed`).
 
+## Back-channel logout (v0.3)
+
+`RevixonId::routes()` also registers `POST /auth/revixon/backchannel-logout` (no CSRF, no session).
+Revixon ID calls it when a membership is removed, an organization closes, the password changes or
+the person signs out everywhere. The token is verified (signature, iss, aud, iat, logout event, no
+nonce, jti replay) and the subject's revocation time is stored in the cache; the middleware
+`revixon.session`, added to the `web` group automatically, ends every session of that person that
+started earlier. Register the exact https URL of the route as the client's back-channel logout URI
+in the Control Tower. Use a cache store shared by all servers of the product; set
+`revixon-id.backchannel.remember_seconds` to at least the longest session lifetime. Products with
+their own session store can bind `ContractsndsRevixonSessions`.
+
 ## Use: by hand (Socialite)
 
 ```php
@@ -115,6 +127,6 @@ break-glass admin for the case where Revixon ID is unreachable.
 
 ```
 composer install
-vendor/bin/phpunit            # 26 tests against a fake provider (Ed25519 and RS256 keys), routes and step-up
+vendor/bin/phpunit            # 41 tests: fake provider (Ed25519, RS256), routes, step-up, back-channel logout
 php tests/live-check.php      # read-only check of the live discovery document and keys
 ```

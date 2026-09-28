@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Revixon\IdClient;
 
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
+use Revixon\IdClient\Http\BackchannelLogoutController;
+use Revixon\IdClient\Http\EnforceRevixonLogout;
 use Revixon\IdClient\Http\RevixonIdController;
 
 final class RevixonId
@@ -24,5 +27,8 @@ final class RevixonId
         Route::get($prefix, [RevixonIdController::class, 'redirect'])->name('revixon-id.redirect');
         Route::get($prefix.'/callback', [RevixonIdController::class, 'callback'])->name('revixon-id.callback');
         Route::post($prefix.'/logout', [RevixonIdController::class, 'logout'])->name('revixon-id.logout');
+        Route::post($prefix.'/backchannel-logout', BackchannelLogoutController::class)
+            ->withoutMiddleware([ValidateCsrfToken::class, EnforceRevixonLogout::class])
+            ->name('revixon-id.backchannel-logout');
     }
 }

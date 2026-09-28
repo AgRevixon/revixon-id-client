@@ -18,6 +18,9 @@ final class RevixonIdServiceProvider extends ServiceProvider
             (string) $app['config']->get('revixon-id.issuer'),
             (int) $app['config']->get('revixon-id.cache_ttl', 3600),
         ));
+        $this->app->singletonIf(Contracts\EndsRevixonSessions::class, fn ($app) => new CacheSessionRevocations(
+            (int) $app['config']->get('revixon-id.backchannel.remember_seconds', 86400),
+        ));
         $this->app->singleton(IdTokenVerifier::class, fn ($app) => new IdTokenVerifier(
             $app->make(Discovery::class),
             (string) $app['config']->get('revixon-id.client_id'),
@@ -30,6 +33,16 @@ final class RevixonIdServiceProvider extends ServiceProvider
         $this->publishes([__DIR__.'/../config/revixon-id.php' => config_path('revixon-id.php')], 'revixon-id-config');
 
         $this->app['router']->aliasMiddleware('revixon.step-up', Http\RequireRecentSecondFactor::class);
+        $this->app['router']->aliasMiddleware('revixon.session', Http\EnforceRevixonLogout::class);
+        if ($this->app['config']->get('revixon-id.backchannel.enforce', true)) {
+            // Through the HTTP kernel: it re-syncs its groups onto the router when handling requests.
+            $kernel = $this->app->make(\Illuminate\Contracts\Http\Kernel::class);
+            if (method_exists($kernel, 'appendMiddlewareToGroup')) {
+                $kernel->appendMiddlewareToGroup('web', Http\EnforceRevixonLogout::class);
+            } else {
+                $this->app['router']->pushMiddlewareToGroup('web', Http\EnforceRevixonLogout::class);
+            }
+        }
 
         $this->callAfterResolving(SocialiteFactory::class, function (SocialiteManager $socialite): void {
             $socialite->extend('revixon', function ($app) {

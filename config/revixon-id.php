@@ -34,4 +34,11 @@ return [
         'after_logout' => '/',         // must be a registered post_logout_redirect_uri
         'step_up_max_age' => 300,      // seconds a second-factor sign-in counts as fresh
     ],
+
+    // Back-channel logout: Revixon ID POSTs a logout_token to {prefix}/backchannel-logout.
+    'backchannel' => [
+        'enforce' => true,             // add revixon.session (EnforceRevixonLogout) to the web group
+        'max_token_age' => 300,        // seconds a logout token's iat may be old
+        'remember_seconds' => 86400,   // keep revocations at least as long as the longest session
+    ],
 ];

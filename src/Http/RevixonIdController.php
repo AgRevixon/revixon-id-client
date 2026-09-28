@@ -66,6 +66,7 @@ final class RevixonIdController
             'second_factor' => $person->hasSecondFactor(),
             'master_admin' => $person->isMasterAdmin(),
             'id_token' => $person->idToken,
+            'signed_in_at' => time(),
         ]);
         Log::info('revixon_id.signed_in', ['sub' => $person->getId(), 'org' => $person->organization(), 'master' => $person->isMasterAdmin()]);
 
