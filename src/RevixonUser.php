@@ -71,9 +71,37 @@ final class RevixonUser extends User
         return isset($this->claims['entitlement']) ? (string) $this->claims['entitlement'] : null;
     }
 
+    /**
+     * Every portfolio role the person holds. Revixon ID sends `revixon_role` as a LIST (Control Tower id.php:
+     * `array_values($roles)`); a single string is accepted too. v0.3.0 cast the list to a string and every sign-in
+     * of a person with a portfolio role failed with "Array to string conversion" (ReviTel, 2026-10-31).
+     *
+     * @return list<string>
+     */
+    public function revixonRoles(): array
+    {
+        $raw = $this->claims['revixon_role'] ?? [];
+
+        return array_values(array_filter(array_map('strval', is_array($raw) ? $raw : [$raw]), fn (string $r) => $r !== ''));
+    }
+
+    /** The person's master role when they hold one, else their first portfolio role, else null. */
     public function revixonRole(): ?string
     {
-        return isset($this->claims['revixon_role']) ? (string) $this->claims['revixon_role'] : null;
+        $roles = $this->revixonRoles();
+        foreach ($roles as $r) {
+            if (in_array($r, $this->masterRoles, true)) {
+                return $r;
+            }
+        }
+
+        return $roles[0] ?? null;
+    }
+
+    /** The display name of the organization the person signed in for (claim `org_name`). */
+    public function organizationName(): ?string
+    {
+        return isset($this->claims['org_name']) && ! is_array($this->claims['org_name']) ? (string) $this->claims['org_name'] : null;
     }
 
     /** @return list<string> */
@@ -95,8 +123,7 @@ final class RevixonUser extends User
     /** Revixon administrator in this product: a portfolio role AND a second factor. */
     public function isMasterAdmin(): bool
     {
-        return $this->revixonRole() !== null
-            && in_array($this->revixonRole(), $this->masterRoles, true)
+        return array_intersect($this->revixonRoles(), $this->masterRoles) !== []
             && $this->hasSecondFactor();
     }
 

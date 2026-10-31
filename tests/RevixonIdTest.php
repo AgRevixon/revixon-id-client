@@ -137,6 +137,27 @@ final class RevixonIdTest extends TestCase
         $this->assertFalse($noOtp->isMasterAdmin(), 'a portfolio role without a second factor is not master');
     }
 
+    /** Live Revixon ID sends revixon_role as a list (Control Tower id.php); v0.3.0 crashed on it (ReviTel 2026-10-31). */
+    public function test_portfolio_roles_arrive_as_a_list_and_org_name_is_exposed(): void
+    {
+        [, $q] = $this->begin();
+        $user = $this->finish($q, ['id_token' => $this->idp->idToken($q['nonce'], ['revixon_role' => ['PORTFOLIO_VIEWER', 'PRESIDENCY'], 'amr' => ['pwd', 'swk'], 'org' => 'org_1', 'org_name' => 'Mentola ApS', 'org_role' => 'OWNER'])]);
+        $this->assertSame(['PORTFOLIO_VIEWER', 'PRESIDENCY'], $user->revixonRoles());
+        $this->assertSame('PRESIDENCY', $user->revixonRole());
+        $this->assertTrue($user->isMasterAdmin());
+        $this->assertSame('Mentola ApS', $user->organizationName());
+
+        [, $q] = $this->begin();
+        $viewer = $this->finish($q, ['id_token' => $this->idp->idToken($q['nonce'], ['revixon_role' => ['PORTFOLIO_VIEWER'], 'amr' => ['pwd', 'otp']])]);
+        $this->assertFalse($viewer->isMasterAdmin(), 'a non-master portfolio role is not master, list or not');
+        $this->assertSame('PORTFOLIO_VIEWER', $viewer->revixonRole());
+
+        [, $q] = $this->begin();
+        $none = $this->finish($q, ['id_token' => $this->idp->idToken($q['nonce'], ['revixon_role' => []])]);
+        $this->assertSame([], $none->revixonRoles());
+        $this->assertNull($none->revixonRole());
+    }
+
     /** @return iterable<string, array{array<string, mixed>, string}> */
     public static function badTokens(): iterable
     {
